@@ -23,7 +23,7 @@ const DISCLAIMER = 'Readings for information only, not investment advice.';
 
 const market = z.enum(['us', 'th', 'crypto']).describe('"us" for US stocks (S&P 500), "th" for Thai stocks (SET100), "crypto" for crypto perpetual futures');
 const windowArg = z.enum(['day', '1h', '15m', '24h', '4h']).optional()
-  .describe('Time window. Stocks: day (since the previous close), 1h. Crypto: 24h, 4h, 1h, 15m. Default: day for stocks, 24h for crypto.');
+  .describe('Time window. Stocks: day (since the previous close), 1h, 15m. Crypto: 24h, 4h, 1h, 15m. Default: day for stocks, 24h for crypto.');
 const universe = z.enum(['top50', 'top100', 'sp500', 'all', 'top20', 'top40', 'top80', 'set50', 'set100']).optional()
   .describe('Which names. US: top50, top100 (most traded today), sp500, all (adds popular non-S&P names). Thai: set50, set100. Crypto: top20, top40, top80.');
 

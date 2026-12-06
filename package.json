@@ -29,12 +29,13 @@
     "mcp": "node server/mcp.mjs",
     "paper-bot": "node examples/paper-bot.mjs",
     "update:sp500": "tsx scripts/update-sp500.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node scripts/build-skill.mjs && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build:api": "esbuild --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning server/edge/jobs.ts --outfile=supabase/functions/trader-flow/jobs.js && esbuild --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning server/edge/api.ts --outfile=supabase/functions/trader-flow-api/api.js",
     "deploy:api": "./scripts/deploy-supabase.sh",
-    "deploy:web": "vite build --logLevel warn && wrangler deploy"
+    "deploy:web": "node scripts/build-skill.mjs && vite build --logLevel warn && wrangler deploy",
+    "build:skill": "node scripts/build-skill.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

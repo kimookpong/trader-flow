@@ -415,3 +415,24 @@ i.hal { font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 1; 
 .steps, .tools { margin: 0 0 14px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .tools b { font-family: var(--mono); font-size: 12px; color: var(--ink); margin-right: 4px; }
 .detail.connect h3 { margin: 4px 0 8px; }
+
+/* Header menu: search + tools behind one button */
+.menu { position: relative; }
+.btn.menubtn { display: inline-flex; align-items: center; gap: 7px; }
+.btn.menubtn.on { border-color: var(--ink-2); background: var(--panel-2); }
+.menupanel { position: absolute; right: 0; top: 42px; z-index: 50; width: 320px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-hot); animation: rise 0.14s ease-out; }
+.menupanel .search input, .menupanel .search input:focus { width: 100%; }
+.menupanel .search ul { position: static; width: auto; margin-top: 6px; box-shadow: none; border-radius: 10px; }
+.menuitems { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.menuitem { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.menuitem:hover:not(:disabled) { background: var(--panel-2); }
+.menuitem:disabled { opacity: 0.5; cursor: default; }
+.menuitem i { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--panel-2); font-style: normal; font-size: 14px; }
+.menuitem span { display: flex; flex-direction: column; }
+.menuitem b { font-size: 13px; font-weight: 600; }
+.menuitem em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+@media (max-width: 520px) { .menupanel { width: min(320px, calc(100vw - 28px)); } }
+.skillbox { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.skillbox > p { margin: 0 0 12px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+.skillactions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.skillactions a.btn { text-decoration: none; color: var(--ink); }

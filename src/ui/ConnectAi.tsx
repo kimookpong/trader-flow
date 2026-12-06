@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MCP_URL } from '../config';
+import { MCP_URL, SKILL_MD_URL, SKILL_ZIP_URL } from '../config';
 
 /** How to connect an AI assistant to the board over MCP: the connector URL and the steps per app. */
 export function ConnectAi({ onClose }: { onClose: () => void }) {
@@ -21,6 +21,7 @@ export function ConnectAi({ onClose }: { onClose: () => void }) {
   };
   const desktopJson = JSON.stringify({ mcpServers: { 'trader-flow': { command: 'npx', args: ['-y', 'mcp-remote', MCP_URL] } } }, null, 2);
   const claudeCode = `claude mcp add --transport http trader-flow ${MCP_URL}`;
+  const skillInstall = `mkdir -p ~/.claude/skills && curl -sL ${SKILL_ZIP_URL} -o /tmp/trader-flow-skill.zip && unzip -o /tmp/trader-flow-skill.zip -d ~/.claude/skills`;
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -76,6 +77,32 @@ export function ConnectAi({ onClose }: { onClose: () => void }) {
             </ul>
           </section>
         </div>
+        <section className="skillbox">
+          <h3>Agent Skill</h3>
+          <p>คู่มือให้ AI รู้ว่าจะอ่านบอร์ดอย่างไร: build-up, เกณฑ์ยืนยัน 5 ข้อ, แนวรับ/แนวต้าน, กรอบคาดการณ์ และขั้นตอนตอบคำถามที่พบบ่อย ใช้คู่กับ MCP ด้านบนแล้ว AI จะตอบได้แม่นและสม่ำเสมอขึ้น หรือใช้ลำพังก็ได้ (AI จะเรียก API สาธารณะแทน)</p>
+          <div className="skillactions">
+            <a className="btn" href={SKILL_ZIP_URL} download>ดาวน์โหลด trader-flow.zip</a>
+            <a className="btn" href={SKILL_MD_URL} target="_blank" rel="noreferrer">ดู SKILL.md</a>
+          </div>
+          <div className="cols">
+            <section>
+              <h3>Claude (เว็บ / แอป)</h3>
+              <ol className="steps">
+                <li>ดาวน์โหลด trader-flow.zip</li>
+                <li>Settings → Capabilities → Skills → Upload skill</li>
+                <li>เปิดใช้ skill แล้วถามเรื่องตลาดได้เลย</li>
+              </ol>
+            </section>
+            <section>
+              <h3>Claude Code</h3>
+              <div className="copyrow small">
+                <code>{skillInstall}</code>
+                <button className="btn" onClick={() => copy('skill', skillInstall)}>{copied === 'skill' ? '✓' : 'คัดลอก'}</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
         <footer>เป็นเพียงข้อมูลอ่านค่า ไม่ใช่คำแนะนำการลงทุน · ข้อมูลหุ้นอัปเดตทุกชั่วโมงระหว่างเวลาซื้อขาย จันทร์–ศุกร์</footer>
       </div>
     </div>

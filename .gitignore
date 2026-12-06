@@ -15,3 +15,5 @@ supabase/functions/trader-flow/jobs.js
 supabase/.temp
 supabase/.temp-secrets.env
 supabase/functions/trader-flow-api/api.js
+# built by npm run build:skill
+public/skills/

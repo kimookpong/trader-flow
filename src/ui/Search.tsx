@@ -5,11 +5,13 @@ import { SEARCH_INDEX, type SearchEntry } from '../data/searchIndex';
 const MARKET_TAG: Record<MarketId, string> = { us: 'หุ้นสหรัฐฯ', th: 'หุ้นไทย', crypto: 'คริปโต' };
 
 /** Find any name in any market. Press "/" anywhere to jump here. */
-export function Search({ market, assets, onPick }: { market: MarketId; assets: AssetSeries[]; onPick: (symbol: string, market: MarketId) => void }) {
+export function Search({ market, assets, onPick, autoFocus }: { market: MarketId; assets: AssetSeries[]; onPick: (symbol: string, market: MarketId) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (autoFocus) input.current?.focus(); }, [autoFocus]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

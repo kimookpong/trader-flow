@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
-import { BRAND } from './config';
+import { BRAND, SKILL_ZIP_URL } from './config';
 import type { MarketId } from './data/types';
 import { useMarket, type MarketState } from './hooks/useMarket';
 import { buildFlow, WINDOWS, type Flow, type WindowId } from './model/flow';
@@ -12,6 +12,7 @@ import { Detail } from './ui/Detail';
 import { ConnectAi } from './ui/ConnectAi';
 import { MobileBoard } from './ui/MobileBoard';
 import { Search } from './ui/Search';
+import { Menu } from './ui/Menu';
 import { H, W } from './ui/geometry';
 import { clock, dayLabel, zoneName } from './ui/format';
 import { applyTheme, PALETTES, type Theme } from './ui/palette';
@@ -204,11 +205,20 @@ export function App() {
           </div>
           <div className="actions">
             {market !== 'crypto' && <button className={`btn halalbtn${halalOnly ? ' on' : ''}`} aria-pressed={halalOnly} onClick={() => setHalalOnly(v => !v)} title={`แสดงเฉพาะหุ้นที่ผ่านการคัดกรองธุรกิจแบบ HALAL เบื้องต้น\n${HALAL_CAVEAT}`}>HALAL</button>}
-            {flow && <Search market={market} assets={state.data?.assets ?? []} onPick={pick} />}
-            {wide && <button className="btn" onClick={copyForAi} disabled={!flow} title="คัดลอกบอร์ดเป็นข้อความเพื่อนำไปถาม AI">คัดลอกให้ AI</button>}
-            <button className="btn" onClick={() => setConnectOpen(true)} title="เชื่อมต่อ Claude, Cursor หรือแอป AI อื่นผ่าน MCP">เชื่อมต่อ AI</button>
-            {wide && <button className="btn" onClick={saveImage} disabled={!flow || busy === 'image'}>{busy === 'image' ? 'กำลังบันทึก…' : 'บันทึกรูป'}</button>}
-            <button className="btn icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="สลับธีม" title="สลับธีม">{theme === 'light' ? '☾' : '☀'}</button>
+            <Menu
+              search={close => <Search market={market} assets={state.data?.assets ?? []} onPick={(symbol, m) => { close(); pick(symbol, m); }} autoFocus />}
+              items={[
+                ...(wide ? [
+                  { label: 'คัดลอกให้ AI', hint: 'สรุปบอร์ดเป็นข้อความ นำไปวางในแชต AI', icon: '⧉', onClick: copyForAi, disabled: !flow },
+                ] : []),
+                { label: 'เชื่อมต่อ AI', hint: 'MCP และ Agent Skill สำหรับ Claude, Cursor', icon: '✦', onClick: () => setConnectOpen(true) },
+                { label: 'ดาวน์โหลด Agent Skill', hint: 'trader-flow.zip สำหรับ Claude', icon: '⬇', onClick: () => { location.href = SKILL_ZIP_URL; } },
+                ...(wide ? [
+                  { label: busy === 'image' ? 'กำลังบันทึก…' : 'บันทึกรูป', hint: 'ดาวน์โหลดบอร์ดเป็น PNG', icon: '⤓', onClick: saveImage, disabled: !flow || busy === 'image' },
+                ] : []),
+                { label: theme === 'light' ? 'ธีมมืด' : 'ธีมสว่าง', hint: 'สลับสีพื้นหลัง', icon: theme === 'light' ? '☾' : '☀', onClick: () => setTheme(theme === 'light' ? 'dark' : 'light') },
+              ]}
+            />
           </div>
         </header>
 
