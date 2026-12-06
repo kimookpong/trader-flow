@@ -17,9 +17,10 @@ printf 'TRADER_FLOW_SECRET=%s\n' "$SECRET" > supabase/.temp-secrets.env
 npx supabase secrets set --env-file supabase/.temp-secrets.env --project-ref "$REF" --yes
 rm -f supabase/.temp-secrets.env
 
-echo "→ edge function"
+echo "→ edge functions (jobs, and the public API + MCP)"
 npm run build:api
 npx supabase functions deploy trader-flow --no-verify-jwt --use-api --project-ref "$REF" --yes
+npx supabase functions deploy trader-flow-api --no-verify-jwt --use-api --project-ref "$REF" --yes
 
 echo "→ vault values used by the cron job"
 npx supabase db query --remote="$REF" --yes "

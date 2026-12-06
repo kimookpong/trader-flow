@@ -388,3 +388,30 @@ i.hal { font-style: normal; font-size: 8.5px; font-weight: 800; line-height: 1; 
 .search li .mk.th { color: var(--bull-ink); border-color: var(--bull-line); }
 .search li .mk.crypto { color: #d97706; border-color: currentColor; }
 .search ul { width: 340px; }
+
+/* Forecast range (Detail) */
+.forecast { margin: 4px 0 14px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.forecast h3 { margin: 0 0 12px; }
+.forecast h3 span { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.fbar { position: relative; height: 14px; margin: 0 6px; }
+.fbar i { position: absolute; top: 0; bottom: 0; display: block; }
+.fbar .b95 { left: 0; right: 0; border-radius: 999px; background: var(--line); }
+.fbar .b68 { border-radius: 999px; background: color-mix(in srgb, var(--ink-2) 35%, transparent); }
+.fbar .now { width: 3px; margin-left: -1.5px; top: -4px; bottom: -4px; border-radius: 2px; background: var(--ink); }
+.fbar .lvl { width: 2px; margin-left: -1px; top: -3px; bottom: -3px; }
+.fbar .lvl.sup { background: var(--bull); }
+.fbar .lvl.res { background: var(--bear); }
+.fscale { display: flex; justify-content: space-between; margin: 6px 0 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.fscale b { color: var(--ink); font-weight: 600; }
+.forecast .stats { margin: 0; }
+.fnote { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
+
+/* Connect to AI (MCP) */
+.detail.connect { width: min(820px, 100%); }
+.copyrow { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 16px; }
+.copyrow code, .copyrow pre { flex: 1; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-family: var(--mono); font-size: 12.5px; overflow-x: auto; white-space: pre; }
+.copyrow.small code, .copyrow.small pre { font-size: 11.5px; padding: 8px 10px; }
+.copyrow .btn { flex: none; }
+.steps, .tools { margin: 0 0 14px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.tools b { font-family: var(--mono); font-size: 12px; color: var(--ink); margin-right: 4px; }
+.detail.connect h3 { margin: 4px 0 8px; }

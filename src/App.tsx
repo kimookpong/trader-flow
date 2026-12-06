@@ -9,6 +9,7 @@ import { boardText } from './model/report';
 import { selectUniverse, UNIVERSES, universeDef, type UniverseId } from './model/universe';
 import { Board } from './ui/Board';
 import { Detail } from './ui/Detail';
+import { ConnectAi } from './ui/ConnectAi';
 import { MobileBoard } from './ui/MobileBoard';
 import { Search } from './ui/Search';
 import { H, W } from './ui/geometry';
@@ -70,6 +71,7 @@ export function App() {
   const [pinned, setPinned] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
   const wide = useWide();
   const now = useNow();
   const state = useMarket(market);
@@ -204,6 +206,7 @@ export function App() {
             {market !== 'crypto' && <button className={`btn halalbtn${halalOnly ? ' on' : ''}`} aria-pressed={halalOnly} onClick={() => setHalalOnly(v => !v)} title={`แสดงเฉพาะหุ้นที่ผ่านการคัดกรองธุรกิจแบบ HALAL เบื้องต้น\n${HALAL_CAVEAT}`}>HALAL</button>}
             {flow && <Search market={market} assets={state.data?.assets ?? []} onPick={pick} />}
             {wide && <button className="btn" onClick={copyForAi} disabled={!flow} title="คัดลอกบอร์ดเป็นข้อความเพื่อนำไปถาม AI">คัดลอกให้ AI</button>}
+            <button className="btn" onClick={() => setConnectOpen(true)} title="เชื่อมต่อ Claude, Cursor หรือแอป AI อื่นผ่าน MCP">เชื่อมต่อ AI</button>
             {wide && <button className="btn" onClick={saveImage} disabled={!flow || busy === 'image'}>{busy === 'image' ? 'กำลังบันทึก…' : 'บันทึกรูป'}</button>}
             <button className="btn icon" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label="สลับธีม" title="สลับธีม">{theme === 'light' ? '☾' : '☀'}</button>
           </div>
@@ -241,6 +244,7 @@ export function App() {
           </p>
         </footer>
 
+        {connectOpen && <ConnectAi onClose={() => setConnectOpen(false)} />}
         {flow && pinnedAsset && <Detail flow={flow} asset={pinnedAsset} onClose={() => setPinned(null)} timeZone={timeZone} />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>

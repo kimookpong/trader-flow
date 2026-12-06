@@ -8,6 +8,8 @@
  *   GET /api/market/crypto           not hosted: the page loads crypto straight from the exchanges
  *   GET /api/health                  what is loaded and when
  *   PUT /api/ingest/{market}/{part}  a slice from the Supabase jobs (shared secret)
+ *   /api, /api/flow/…, /mcp          forwarded to the Supabase function "trader-flow-api":
+ *                                    the full JSON API and the MCP endpoint for AI assistants
  *
  * Slices are streamed through without parsing: a board is megabytes and a
  * Worker's CPU budget is milliseconds.
@@ -18,6 +20,8 @@ interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   BOARDS: KVNamespace;
   TRADER_FLOW_SECRET: string;
+  /** https://<ref>.supabase.co/functions/v1/trader-flow-api */
+  API_FUNCTION_URL: string;
 }
 
 const BOARD: Record<string, { source: string; note: string; benchmark: string; loading: string }> = {
@@ -33,6 +37,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/mcp' || url.pathname === '/api' || url.pathname === '/api/' || url.pathname.startsWith('/api/flow')) return forward(req, env, ctx, url);
     if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const parts = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
     try {
@@ -72,14 +77,29 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, parts: string[
     }
     return json({ ok: true, hosted: true, time: new Date().toISOString(), markets });
   }
-  if (parts.length === 0) {
-    return json({
-      name: 'Trader Flow API (hosted)',
-      endpoints: { '/api/health': 'what is loaded and when', '/api/market/{us|th}': 'the market file the board draws' },
-      note: 'The full API (/api/flow, text briefs, MCP) runs with the local server: npm start',
-    });
+  return json({ error: 'no such endpoint; see /api for the list' }, 404);
+}
+
+/** Sends a request on to the API function; answers to GET are reused for a minute in this data centre. */
+async function forward(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  const target = `${env.API_FUNCTION_URL}${url.pathname === '/api/' ? '/api' : url.pathname}${url.search}`;
+  const cacheable = req.method === 'GET' && url.pathname !== '/mcp';
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request(`https://trader-flow.internal/fn${url.pathname}${url.search}`);
+  if (cacheable) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
   }
-  return json({ error: 'not available on the hosted board; run it locally (npm start) for the full API' }, 501);
+  const headers = new Headers(req.headers);
+  headers.delete('host');
+  headers.delete('cookie');
+  const res = await fetch(target, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body, redirect: 'manual' });
+  const out = new Response(res.body, res);
+  if (cacheable && res.status === 200) {
+    out.headers.set('cache-control', 'public, max-age=60');
+    ctx.waitUntil(cache.put(key, out.clone()));
+  }
+  return out;
 }
 
 async function market(req: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {

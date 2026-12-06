@@ -36,6 +36,16 @@ export function assetJson(a: FlowAsset, withCandles = false) {
     support: a.support ? { price: roundPrice(a.support.price), distancePct: round(a.support.distancePct), kind: a.support.kind } : null,
     resistance: a.resistance ? { price: roundPrice(a.resistance.price), distancePct: round(a.resistance.distancePct), kind: a.resistance.kind } : null,
     zone: a.zone ? { low: roundPrice(a.zone.low), high: roundPrice(a.zone.high), from: new Date(a.zone.from).toISOString(), to: new Date(a.zone.to).toISOString() } : null,
+    forecast: a.forecast ? {
+      horizon: a.forecast.horizon,
+      until: a.forecast.until ? new Date(a.forecast.until).toISOString() : null,
+      movePct: a.forecast.movePct,
+      range68: [a.forecast.low, a.forecast.high],
+      range95: [a.forecast.low95, a.forecast.high95],
+      touchSupport: a.forecast.touchSupport,
+      touchResistance: a.forecast.touchResistance,
+      note: 'volatility range, not a direction call',
+    } : null,
     openInterestChangePct: round(a.oiChangePct),
     openInterestUsd: round(a.oiValue, 0),
     fundingRatePct: a.funding == null ? null : round(a.funding * 100, 4),
@@ -139,8 +149,17 @@ export function assetText(a: FlowAsset, flow: Flow): string {
   for (const c of a.checks) out.push(`  [${c.pass == null ? '-' : c.pass ? 'x' : ' '}] ${c.label}: ${c.note}`);
   out.push(`แนวรับ: ${a.support ? `${px(a.support.price)} (${pct(a.support.distancePct)}, ${a.support.kind === 'options' ? 'กำแพง put' : 'ชั้นวอลุ่ม'})` : 'n/a'} แนวต้าน: ${a.resistance ? `${px(a.resistance.price)} (${pct(a.resistance.distancePct)}, ${a.resistance.kind === 'options' ? 'กำแพง call' : 'ชั้นวอลุ่ม'})` : 'n/a'}`);
   if (a.zone) out.push(`โซนที่มีผู้เล่นเข้ามาเพิ่ม: ${px(a.zone.low)} ถึง ${px(a.zone.high)}`);
+  if (a.forecast) out.push(forecastText(a));
   if (a.oiChangePct != null) out.push(`Open Interest ${pct(a.oiChangePct)}${a.funding != null ? `, funding ${(a.funding * 100).toFixed(4)}%` : ''}${a.takerBuyShare != null ? `, taker ซื้อ ${(a.takerBuyShare * 100).toFixed(1)}%` : ''}.`);
   out.push(`HALAL: ${a.halal.status === 'halal' ? '' : a.halal.status === 'doubtful' ? 'น่าสงสัย: ' : 'ไม่ผ่าน: '}${a.halal.reason}`);
   if (a.rvol != null) out.push(`วอลุ่มสัมพัทธ์ ${a.rvol.toFixed(2)}x${a.callPutRatio != null ? `, วอลุ่ม call/put ${a.callPutRatio.toFixed(2)}` : ''}.`);
   return out.join('\n');
+}
+
+/** One line: the forecast range and the odds of touching the levels (not a direction call). */
+export function forecastText(a: FlowAsset): string {
+  const f = a.forecast;
+  if (!f) return '';
+  const odds = (p: number | null) => (p == null ? 'n/a' : `${Math.round(p * 100)}%`);
+  return `กรอบคาดการณ์ (${f.label}, จากความผันผวน ไม่ใช่การทายทิศทาง): ±${f.movePct}% → ${px(f.low)} ถึง ${px(f.high)} (~68%), ${px(f.low95)} ถึง ${px(f.high95)} (~95%) · โอกาสแตะแนวรับ ${odds(f.touchSupport)} แนวต้าน ${odds(f.touchResistance)}`;
 }

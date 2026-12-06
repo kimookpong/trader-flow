@@ -1,3 +1,4 @@
+import { forecastOf, type Forecast } from './forecast';
 import type { AssetSeries, Candle, MarketData, MarketId, StrikeRow } from '../data/types';
 import { sectorLabel } from '../data/universe';
 import { halalOf, type HalalInfo } from '../data/halal';
@@ -145,6 +146,8 @@ export interface FlowAsset {
   candles: Candle[]; // the window's candles, for the detail chart
   isBenchmark: boolean;
   halal: HalalInfo;
+  /** How far it is likely to travel by the horizon (not which way). */
+  forecast: Forecast | null;
 }
 
 export interface FlowSector {
@@ -540,6 +543,7 @@ export function buildFlow(data: MarketData, windowId: WindowId, opts: { symbols?
       candles: slice.candles,
       isBenchmark,
       halal: halalOf(series, data.market),
+      forecast: forecastOf(series.candles, spot, data, levels),
     };
   });
 

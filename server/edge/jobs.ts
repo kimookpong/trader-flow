@@ -1,5 +1,6 @@
 import type { MarketData } from '../../src/data/types';
 import { TH_BENCHMARK } from '../../src/data/set50';
+import { buildFlow } from '../../src/model/flow';
 import { assembleUs, type SymbolState } from '../us/assemble';
 import { collectOptions, dollarVolume, fetchShard, isDue, memberList, type BoardState, type OptionsRow, type StockMarketId } from './collect';
 
@@ -11,6 +12,8 @@ import { collectOptions, dollarVolume, fetchShard, isDue, memberList, type Board
  *
  *   tick                     start a round when a board is due; start option-wall batches
  *   options {symbols}        a few option chains from Cboe → tf_options
+ *   log {market, date}       once a session has closed: every name's reading and forecast → tf_signals
+ *                            (the record a track record of the signals is built from)
  *   fetch {market, shard}    one slice of the names: bars from Yahoo → that slice of the
  *                            board, sent to the site (Cloudflare), which stitches the slices
  *
@@ -36,7 +39,8 @@ export interface JobEnv {
 export type Job =
   | { job: 'tick' }
   | { job: 'fetch'; market: StockMarketId; shard: number; of: number; round: number }
-  | { job: 'options'; symbols: string[] };
+  | { job: 'options'; symbols: string[] }
+  | { job: 'log'; market: StockMarketId; date: string };
 
 /** Metadata stored with each slice (Cloudflare KV metadata: keep it under 1 KB). */
 export interface PartMeta {
@@ -68,17 +72,23 @@ export async function runJob(job: Job, env: JobEnv): Promise<unknown> {
     case 'tick': return tick(env, db);
     case 'fetch': return fetchJob(job, env, db);
     case 'options': return optionsJob(job.symbols, db);
+    case 'log': return logJob(job.market, job.date, env, db);
   }
 }
 
-interface MarketRow { market: StockMarketId; round: number | null; board: BoardState | null }
+interface MarketRow { market: StockMarketId; round: number | null; board: BoardState | null; logged: string | null }
 
 async function tick(env: JobEnv, db: Rest) {
   const now = Date.now();
-  const rows = await db.get<MarketRow[]>('tf_market?select=market,round,board');
+  const rows = await db.get<MarketRow[]>('tf_market?select=market,round,board,logged');
   const started: string[] = [];
   for (const market of ['us', 'th'] as const) {
     const row = rows.find(r => r.market === market);
+    // The final round after a close has landed: record that session's readings once.
+    const b = row?.board;
+    if (b?.phase === 'ready' && !b.marketOpen && b.session && b.sessionDate && (b.lastRefresh ?? 0) >= b.session.close + 15 * 60_000 && row!.logged !== b.sessionDate) {
+      env.waitUntil(invoke(env, { job: 'log', market, date: b.sessionDate }));
+    }
     if (!isDue(market, row?.board ?? null, now)) continue;
     await db.upsert('tf_market', [{ market, round: now }], 'market');
     for (let shard = 0; shard < SHARDS[market]; shard++) {
@@ -148,12 +158,35 @@ async function fetchJob(job: Extract<Job, { job: 'fetch' }>, env: JobEnv, db: Re
   // The first slice holds the board's place in the schedule.
   if (shard === 0) {
     const board: BoardState = data
-      ? { phase: 'ready', lastRefresh: round, marketOpen: !!data.marketOpen, session: data.session ?? null }
+      ? { phase: 'ready', lastRefresh: round, marketOpen: !!data.marketOpen, session: data.session ?? null, sessionDate: data.sessionDate ?? null }
       : { phase: 'error', lastRefresh: round, marketOpen: false, session: null };
     await db.upsert('tf_market', [{ market, board, updated_at: new Date(now).toISOString() }], 'market');
   }
   return { market, shard, assets: assets.length, loaded, total: mine.size, marketOpen: !!data?.marketOpen };
 }
+
+/** Records every name's reading and forecast for a closed session (from the board the site serves). */
+async function logJob(market: StockMarketId, date: string, env: JobEnv, db: Rest) {
+  const site = env.ingestUrl.replace(/\/api\/ingest$/, '');
+  const res = await fetch(`${site}/api/market/${market}`);
+  if (!res.ok) throw new Error(`board ${market}: ${res.status}`);
+  const { data } = await res.json() as { data: MarketData | null };
+  if (!data || data.sessionDate !== date || data.marketOpen) return { market, date, skipped: 'the site does not show that closed session yet' };
+  const flow = buildFlow(data, 'day');
+  const rows = flow.assets.map(a => ({
+    market, session_date: date, symbol: a.symbol, side: a.side,
+    change_pct: round(a.changePct, 3), close: a.price, build_up: a.buildUp.code, fresh: a.buildUp.fresh,
+    checks_held: a.checksHeld, checks_counted: a.checksCounted, strength: round(a.strength, 4), rvol: a.rvol == null ? null : round(a.rvol, 3),
+    support: a.support?.price ?? null, resistance: a.resistance?.price ?? null,
+    forecast_move_pct: a.forecast?.movePct ?? null, forecast_low: a.forecast?.low ?? null, forecast_high: a.forecast?.high ?? null,
+    touch_support: a.forecast?.touchSupport ?? null, touch_resistance: a.forecast?.touchResistance ?? null,
+  }));
+  for (let i = 0; i < rows.length; i += 250) await db.upsert('tf_signals', rows.slice(i, i + 250), 'market,session_date,symbol');
+  await db.upsert('tf_market', [{ market, logged: date }], 'market');
+  return { market, date, logged: rows.length };
+}
+
+const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 
 /** Starts another invocation of this function (each gets its own CPU budget). */
 async function invoke(env: JobEnv, job: Job) {

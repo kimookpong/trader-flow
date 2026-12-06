@@ -4,6 +4,7 @@ import { Candles } from './Candles';
 import { compact, compactUsd, price, signedPct, signedPrice } from './format';
 import { HALAL_CAVEAT } from '../data/halal';
 import { HalalBadge } from './HalalBadge';
+import { ForecastBox } from './ForecastBox';
 
 interface Props {
   flow: Flow;
@@ -56,6 +57,8 @@ export function Detail({ flow, asset: a, onClose, timeZone }: Props) {
             {a.zone && <span><i className="sw zone" />โซน: จุดที่{isCrypto ? ' Open Interest เพิ่มมากที่สุด' : 'มีวอลุ่มซื้อขายมากที่สุด'}ไปทางเดียวกับราคา</span>}
           </div>
         </div>
+
+        <ForecastBox asset={a} />
 
         <div className={`halalbox ${a.halal.status}`}>
           <HalalBadge info={a.halal} />

@@ -1,6 +1,6 @@
 {
   "name": "trader-flow",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Free, open-source order-flow board for the S&P 500 and crypto perpetuals: every name on one live screen, bulls above zero, bears below, with build-up, conviction checks, levels, a JSON API and an AI (MCP) connection.",
   "keywords": [
     "order-flow",
@@ -32,8 +32,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:api": "esbuild server/edge/jobs.ts --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning --outfile=supabase/functions/trader-flow/jobs.js",
-    "deploy:api": "npm run build:api && npx supabase functions deploy trader-flow --no-verify-jwt --project-ref ixdgepmryndqmwmvpoap",
+    "build:api": "esbuild --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning server/edge/jobs.ts --outfile=supabase/functions/trader-flow/jobs.js && esbuild --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning server/edge/api.ts --outfile=supabase/functions/trader-flow-api/api.js",
+    "deploy:api": "./scripts/deploy-supabase.sh",
     "deploy:web": "vite build --logLevel warn && wrangler deploy"
   },
   "dependencies": {

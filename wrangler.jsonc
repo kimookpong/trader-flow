@@ -12,9 +12,10 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*"]
+    "run_worker_first": ["/api", "/api/*", "/mcp"]
   },
   "kv_namespaces": [{ "binding": "BOARDS", "id": "c1ad00d03b234e77be6510f7cc879c42" }],
   "routes": [{ "pattern": "traderflow.thasala.dev", "custom_domain": true }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "vars": { "API_FUNCTION_URL": "https://ixdgepmryndqmwmvpoap.supabase.co/functions/v1/trader-flow-api" }
 }

@@ -14,3 +14,4 @@ supabase/functions/trader-flow/jobs.js
 .wrangler
 supabase/.temp
 supabase/.temp-secrets.env
+supabase/functions/trader-flow-api/api.js

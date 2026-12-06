@@ -158,7 +158,15 @@ npm start
 
 บอร์ดมี **MCP server** ซึ่งเป็นมาตรฐานสำหรับให้ผู้ช่วย AI ใช้เครื่องมือ เมื่อเชื่อมแล้ว Claude อ่านบอร์ดสดได้ทุกครั้งที่คุณถาม
 
-**Claude Desktop:** เปิด **Settings → Developer → Edit Config** แล้วเพิ่ม (ใช้ path เต็มของโฟลเดอร์ *ของคุณ*):
+**แบบออนไลน์ (ไม่ต้องติดตั้ง):** เพิ่ม `https://traderflow.thasala.dev/mcp` เป็น custom connector ใน Claude (Settings → Connectors) หรือใน Claude Code:
+
+```bash
+claude mcp add --transport http trader-flow https://traderflow.thasala.dev/mcp
+```
+
+ปุ่ม **เชื่อมต่อ AI** บนบอร์ดมีขั้นตอนสำหรับแต่ละแอปพร้อมปุ่มคัดลอก
+
+**แบบรันบนเครื่อง** (อ่านจาก `npm start` ของคุณ) **Claude Desktop:** เปิด **Settings → Developer → Edit Config** แล้วเพิ่ม (ใช้ path เต็มของโฟลเดอร์ *ของคุณ*):
 
 ```json
 {
@@ -186,7 +194,9 @@ claude mcp add --transport stdio trader-flow -- node /full/path/to/orderFlow/ser
 > ขอการอ่านฉบับเต็มของ NVDA แนว put wall และ call wall อยู่ที่ไหน
 > คริปโต perp ตัวไหนเป็น short build-up ในกรอบ 4h
 
-Claude ได้เครื่องมือ 4 ตัว: `get_market_board`, `find_setups`, `get_symbol` และ `get_status` (ตลาดเลือกได้ `us`, `th`, `crypto` และกรอง HALAL ด้วย `halal_only`) ใช้ได้เหมือนกันในแอปที่รองรับ MCP (Cursor, Windsurf ฯลฯ)
+Claude ได้เครื่องมือ 6 ตัว: `get_market_board`, `find_setups`, `get_symbol`, `get_forecast` (กรอบราคาคาดการณ์), `compare_symbols` และ `get_status` (ตลาดเลือกได้ `us`, `th`, `crypto` และกรอง HALAL ด้วย `halal_only`) ใช้ได้เหมือนกันในแอปที่รองรับ MCP (Cursor, Windsurf ฯลฯ) ถ้าตั้ง `FLOW_URL=https://traderflow.thasala.dev` ตัว `mcp.mjs` บนเครื่องจะอ่านจากบอร์ดออนไลน์แทน
+
+**กรอบคาดการณ์ (forecast)** บอกว่าราคาน่าจะแกว่งได้ไกลแค่ไหน ไม่ได้ทายว่าจะขึ้นหรือลง คำนวณจากความผันผวนของแท่ง 5 นาทีล่าสุด ช่วงเวลาที่ใช้: หุ้นระหว่างตลาดเปิดคือถึงปิดตลาดวันนี้, หุ้นหลังตลาดปิดคือรอบซื้อขายถัดไป (ไม่รวม gap ข้ามคืน), คริปโตคือ 4 ชั่วโมงข้างหน้า ผลที่ได้คือกรอบ ~68% / ~95% และโอกาสแตะแนวรับ/แนวต้าน ดูได้ในหน้ารายละเอียดของแต่ละตัว, ใน `/api/flow/{market}/{SYMBOL}` และผ่าน MCP
 
 ### 3. เทอร์มินัล
 
@@ -266,11 +276,11 @@ console.log(board.strongest.bullish.map(a => `${a.symbol} ${a.changePct}%`));
 - **Supabase** ([server/edge/jobs.ts](server/edge/jobs.ts)) ใช้ `pg_cron` เรียก Edge Function ทุกชั่วโมงในวันจันทร์–ศุกร์ ระหว่างที่ตลาดเปิด ฟังก์ชันจะดึงหุ้น US และ SET100 จาก Yahoo แบ่งเป็นหลายช่วง แล้วส่งแต่ละช่วงไปให้ Worker ส่วนหลังตลาดปิดจะดึงอีกรอบเดียวเพื่อเก็บราคาปิด และไม่ดึงในวันเสาร์-อาทิตย์
 - **Crypto** ดึงตรงจาก exchange ในเบราว์เซอร์
 
-API แบบเต็ม (`/api/flow`, MCP) ใช้ได้เฉพาะตอนรันบนเครื่องด้วย `npm start`
+`/api/flow` และ `/mcp` ของเวอร์ชันออนไลน์คำนวณบน Supabase Edge Function `trader-flow-api` ([server/edge/api.ts](server/edge/api.ts)) ด้วยโค้ดชุดเดียวกับ `npm start` หลังตลาดปิดแต่ละวัน ระบบจะบันทึกค่าที่อ่านได้และกรอบคาดการณ์ของทุกตัวลงตาราง `tf_signals` เพื่อใช้วัดผลย้อนหลังในอนาคต
 
 ```bash
 npm run deploy:web                 # หน้าเว็บ + Worker → Cloudflare
-./scripts/deploy-supabase.sh       # ตาราง, ตารางเวลา, Edge Function → Supabase (ต้อง npx supabase login ก่อน)
+./scripts/deploy-supabase.sh       # ตาราง, ตารางเวลา, Edge Functions → Supabase (ต้อง npx supabase login ก่อน)
 ```
 
 ## ข้อมูลมาจากไหน

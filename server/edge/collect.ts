@@ -23,6 +23,8 @@ export interface BoardState {
   lastRefresh: number | null;
   marketOpen: boolean;
   session: MarketData['session'] | null;
+  /** The session the board shows (YYYY-MM-DD). */
+  sessionDate?: string | null;
 }
 
 export type OptionsRow = NonNullable<SymbolState['options']>;

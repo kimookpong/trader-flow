@@ -4,6 +4,9 @@ import { assetJson, assetText, boardJson, boardText, type Filters } from '../src
 import { UNIVERSES, universeDef, type UniverseId } from '../src/model/universe';
 import type { Store } from './store';
 
+/** What the API reads from: the local Store, or the hosted function's adapter. */
+export type ApiStore = Pick<Store, 'snapshot' | 'flow'>;
+
 /**
  * The JSON API. Everything the board shows is available here, for bots,
  * notebooks, spreadsheets and AI agents.
@@ -22,7 +25,7 @@ export interface ApiResponse {
   etag?: string;
 }
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 
 const isMarket = (m: string): m is MarketId => m === 'us' || m === 'th' || m === 'crypto';
 
@@ -30,7 +33,7 @@ function error(status: number, message: string, extra: Record<string, unknown> =
   return { status, body: { error: message, ...extra } };
 }
 
-export function handleApi(path: string, query: URLSearchParams, store: Store, ifNoneMatch?: string): ApiResponse {
+export function handleApi(path: string, query: URLSearchParams, store: ApiStore, ifNoneMatch?: string): ApiResponse {
   let parts: string[];
   try {
     parts = path.replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
@@ -51,6 +54,7 @@ export function handleApi(path: string, query: URLSearchParams, store: Store, if
           '/api/flow/{market}?format=text': 'a plain-text brief to paste into an AI chat',
           '/api/flow/{market}/{SYMBOL}': 'one name in full, with 5-minute candles',
           '/api/market/{market}': 'the raw market file the board is drawn from',
+          '/mcp': 'MCP endpoint for AI assistants (hosted board only; locally use npm run mcp)',
         },
         parameters: {
           window: { us: WINDOWS.us.map(w => w.id), crypto: WINDOWS.crypto.map(w => w.id) },
