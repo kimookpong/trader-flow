@@ -1,0 +1,20 @@
+{
+  // Trader Flow on Cloudflare Workers: the board (dist/) + a read-only API.
+  // The US and Thai boards are built hourly on weekdays by the Supabase jobs (supabase/functions/trader-flow)
+  // and sent here (PUT /api/ingest); they are kept in KV.
+  // Deploy: npm run deploy:web   ·   one-time: npx wrangler secret put TRADER_FLOW_SECRET
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "trader-flow",
+  "account_id": "2ddbba989902f74107734f8010c6eebc",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "kv_namespaces": [{ "binding": "BOARDS", "id": "c1ad00d03b234e77be6510f7cc879c42" }],
+  "routes": [{ "pattern": "traderflow.thasala.dev", "custom_domain": true }],
+  "observability": { "enabled": true }
+}

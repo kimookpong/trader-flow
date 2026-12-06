@@ -31,7 +31,10 @@
     "update:sp500": "tsx scripts/update-sp500.ts",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:api": "esbuild server/edge/jobs.ts --bundle --format=esm --platform=neutral --target=es2022 --main-fields=module,main --log-level=warning --outfile=supabase/functions/trader-flow/jobs.js",
+    "deploy:api": "npm run build:api && npx supabase functions deploy trader-flow --no-verify-jwt --project-ref ixdgepmryndqmwmvpoap",
+    "deploy:web": "vite build --logLevel warn && wrangler deploy"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -42,12 +45,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
+    "esbuild": "^0.28.2",
     "typescript": "5.8",
     "vite": "^6.4.5",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "^4.171.0"
   }
 }

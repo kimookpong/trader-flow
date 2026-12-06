@@ -9,3 +9,8 @@ flow.config.json
 # paper-bot output
 paper-trades.csv
 paper-state-*.json
+# built by npm run build:api
+supabase/functions/trader-flow/jobs.js
+.wrangler
+supabase/.temp
+supabase/.temp-secrets.env

@@ -258,6 +258,21 @@ console.log(board.strongest.bullish.map(a => `${a.symbol} ${a.changePct}%`));
 
 **ตัวกรอง:** `window` (หุ้น: `day`, `1h`, `15m` · คริปโต: `24h`, `4h`, `1h`), `universe` (สหรัฐฯ: `top50`, `top100`, `sp500`, `all` · ไทย: `set100`, `set50`, `top20` · คริปโต: `top20`, `top40`, `top80`), `side` (`bullish`, `bearish`, `rangebound`), `minChecks` (0–5), `buildUp` (เช่น `LONG_BUILD,ACCUMULATION`), `fresh=true` (เฉพาะที่มีเงินใหม่หนุน), `halal=true` (เฉพาะที่ผ่านคัดกรอง), `sector`, `limit` เติม `&pretty` เพื่อให้ JSON อ่านง่าย `GET /api` แสดงรายการทั้งหมด
 
+## เวอร์ชันออนไลน์ (traderflow.thasala.dev)
+
+บอร์ดเวอร์ชันออนไลน์ไม่ต้องมีเครื่องที่เปิดค้างไว้ แบ่งงานกันแบบนี้
+
+- **Cloudflare Workers** ([cloudflare/worker.ts](cloudflare/worker.ts)) เสิร์ฟหน้าเว็บและ `/api/market/{us|th}` โดยเก็บบอร์ดไว้ใน KV
+- **Supabase** ([server/edge/jobs.ts](server/edge/jobs.ts)) ใช้ `pg_cron` เรียก Edge Function ทุกชั่วโมงในวันจันทร์–ศุกร์ ระหว่างที่ตลาดเปิด ฟังก์ชันจะดึงหุ้น US และ SET100 จาก Yahoo แบ่งเป็นหลายช่วง แล้วส่งแต่ละช่วงไปให้ Worker ส่วนหลังตลาดปิดจะดึงอีกรอบเดียวเพื่อเก็บราคาปิด และไม่ดึงในวันเสาร์-อาทิตย์
+- **Crypto** ดึงตรงจาก exchange ในเบราว์เซอร์
+
+API แบบเต็ม (`/api/flow`, MCP) ใช้ได้เฉพาะตอนรันบนเครื่องด้วย `npm start`
+
+```bash
+npm run deploy:web                 # หน้าเว็บ + Worker → Cloudflare
+./scripts/deploy-supabase.sh       # ตาราง, ตารางเวลา, Edge Function → Supabase (ต้อง npx supabase login ก่อน)
+```
+
 ## ข้อมูลมาจากไหน
 
 | | แหล่ง | สดแค่ไหน |
