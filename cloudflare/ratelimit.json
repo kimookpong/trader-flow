@@ -1,0 +1,24 @@
+[
+  {
+    "description": "Trader Flow MCP and /api/flow: 30 requests / 10s per IP",
+    "expression": "(http.request.uri.path eq \"/mcp\") or starts_with(http.request.uri.path, \"/api/flow\")",
+    "action": "block",
+    "action_parameters": {
+      "response": {
+        "status_code": 429,
+        "content_type": "application/json",
+        "content": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Too many requests to Trader Flow. Wait 10 seconds and try again.\"},\"id\":null}"
+      }
+    },
+    "ratelimit": {
+      "characteristics": [
+        "cf.colo.id",
+        "ip.src"
+      ],
+      "period": 10,
+      "requests_per_period": 30,
+      "mitigation_timeout": 10
+    },
+    "enabled": true
+  }
+]
