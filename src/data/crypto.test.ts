@@ -101,10 +101,16 @@ function mockFetch(route: (url: string) => Response) {
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => route(String(input))));
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('live crypto feed (mocked venues)', () => {
   it('reads Binance perps into a full board', async () => {
+    // The mocked option expiries are fixed dates: run at NOW so they are still ahead.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     mockFetch(binanceRoutes());
     const { data, feed } = await loadCrypto(10);
     expect(feed).toBe(binanceFeed);
