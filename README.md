@@ -56,8 +56,8 @@
 ต้องมี **Node.js 22 ขึ้นไป** ([ดาวน์โหลด](https://nodejs.org) เลือก "LTS") ตรวจด้วย `node -v`
 
 ```bash
-git clone <your-repo-url>
-cd orderFlow
+git clone https://github.com/kimookpong/trader-flow.git
+cd trader-flow
 npm install
 npm start
 ```
