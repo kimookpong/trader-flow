@@ -194,9 +194,16 @@ claude mcp add --transport stdio trader-flow -- node /full/path/to/orderFlow/ser
 > ขอการอ่านฉบับเต็มของ NVDA แนว put wall และ call wall อยู่ที่ไหน
 > คริปโต perp ตัวไหนเป็น short build-up ในกรอบ 4h
 
-Claude ได้เครื่องมือ 6 ตัว: `get_market_board`, `find_setups`, `get_symbol`, `get_forecast` (กรอบราคาคาดการณ์), `compare_symbols` และ `get_status` (ตลาดเลือกได้ `us`, `th`, `crypto` และกรอง HALAL ด้วย `halal_only`) ใช้ได้เหมือนกันในแอปที่รองรับ MCP (Cursor, Windsurf ฯลฯ) ถ้าตั้ง `FLOW_URL=https://traderflow.thasala.dev` ตัว `mcp.mjs` บนเครื่องจะอ่านจากบอร์ดออนไลน์แทน
+Claude ได้เครื่องมือ 7 ตัว: `get_market_board`, `find_setups`, `get_symbol`, `get_forecast` (กรอบราคาคาดการณ์), `compare_symbols`, `get_track_record` (ผลย้อนหลัง) และ `get_status` (ตลาดเลือกได้ `us`, `th`, `crypto` และกรอง HALAL ด้วย `halal_only`) ใช้ได้เหมือนกันในแอปที่รองรับ MCP (Cursor, Windsurf ฯลฯ) ถ้าตั้ง `FLOW_URL=https://traderflow.thasala.dev` ตัว `mcp.mjs` บนเครื่องจะอ่านจากบอร์ดออนไลน์แทน
 
 **กรอบคาดการณ์ (forecast)** บอกว่าราคาน่าจะแกว่งได้ไกลแค่ไหน ไม่ได้ทายว่าจะขึ้นหรือลง คำนวณจากความผันผวนของแท่ง 5 นาทีล่าสุด ช่วงเวลาที่ใช้: หุ้นระหว่างตลาดเปิดคือถึงปิดตลาดวันนี้, หุ้นหลังตลาดปิดคือรอบซื้อขายถัดไป (ไม่รวม gap ข้ามคืน), คริปโตคือ 4 ชั่วโมงข้างหน้า ผลที่ได้คือกรอบ ~68% / ~95% และโอกาสแตะแนวรับ/แนวต้าน ดูได้ในหน้ารายละเอียดของแต่ละตัว, ใน `/api/flow/{market}/{SYMBOL}` และผ่าน MCP
+
+**ผลย้อนหลัง (track record)** หลังปิดตลาดทุกวัน เวอร์ชันออนไลน์จะเทียบกรอบคาดการณ์และค่าที่อ่านได้ของรอบก่อนกับสิ่งที่เกิดขึ้นจริงในรอบถัดไป แล้ววัด 3 อย่าง:
+- ราคาจบในกรอบ ~68% / ~95% บ่อยแค่ไหน วัดทั้งในรอบเดียว (เปิด→ปิด) และแบบรวม gap
+- โอกาสแตะแนวรับ/แนวต้านที่บอกไว้ ตรงกับที่แตะจริงไหม
+- สัญญาณขาขึ้น/ขาลงไปต่อในรอบถัดไปกี่ % แยกตาม build-up และจำนวนเกณฑ์ยืนยันที่ผ่าน และเทียบกับ SPY / SET50
+
+ดูได้จากเมนู → **ผลย้อนหลัง**, ในหน้ารายละเอียดของแต่ละตัว, ที่ `/api/track/us` หรือ `/api/track/th` และผ่าน MCP (`get_track_record`) ข้อมูลนี้มีเฉพาะเวอร์ชันออนไลน์ เพราะต้องบันทึกทุกวัน
 
 ### Agent Skill
 
@@ -272,6 +279,7 @@ console.log(board.strongest.bullish.map(a => `${a.symbol} ${a.changePct}%`));
 | `GET /api/flow/us?format=text` | สรุปข้อความ (สิ่งที่ **คัดลอกให้ AI** คัดลอก) |
 | `GET /api/flow/th/CPALL` | ตัวเดียวแบบเต็ม พร้อมแท่งเทียน 5 นาที |
 | `GET /api/market/us` | ข้อมูลตลาดดิบที่ใช้วาดบอร์ด |
+| `GET /api/track/us` | ผลย้อนหลังของกรอบคาดการณ์และสัญญาณ (เฉพาะเวอร์ชันออนไลน์) |
 
 **ตัวกรอง:** `window` (หุ้น: `day`, `1h`, `15m` · คริปโต: `24h`, `4h`, `1h`), `universe` (สหรัฐฯ: `top50`, `top100`, `sp500`, `all` · ไทย: `set100`, `set50`, `top20` · คริปโต: `top20`, `top40`, `top80`), `side` (`bullish`, `bearish`, `rangebound`), `minChecks` (0–5), `buildUp` (เช่น `LONG_BUILD,ACCUMULATION`), `fresh=true` (เฉพาะที่มีเงินใหม่หนุน), `halal=true` (เฉพาะที่ผ่านคัดกรอง), `sector`, `limit` เติม `&pretty` เพื่อให้ JSON อ่านง่าย `GET /api` แสดงรายการทั้งหมด
 
@@ -283,7 +291,7 @@ console.log(board.strongest.bullish.map(a => `${a.symbol} ${a.changePct}%`));
 - **Supabase** ([server/edge/jobs.ts](server/edge/jobs.ts)) ใช้ `pg_cron` เรียก Edge Function ทุกชั่วโมงในวันจันทร์–ศุกร์ ระหว่างที่ตลาดเปิด ฟังก์ชันจะดึงหุ้น US และ SET100 จาก Yahoo แบ่งเป็นหลายช่วง แล้วส่งแต่ละช่วงไปให้ Worker ส่วนหลังตลาดปิดจะดึงอีกรอบเดียวเพื่อเก็บราคาปิด และไม่ดึงในวันเสาร์-อาทิตย์
 - **Crypto** ดึงตรงจาก exchange ในเบราว์เซอร์
 
-`/api/flow` และ `/mcp` ของเวอร์ชันออนไลน์คำนวณบน Supabase Edge Function `trader-flow-api` ([server/edge/api.ts](server/edge/api.ts)) ด้วยโค้ดชุดเดียวกับ `npm start` หลังตลาดปิดแต่ละวัน ระบบจะบันทึกค่าที่อ่านได้และกรอบคาดการณ์ของทุกตัวลงตาราง `tf_signals` เพื่อใช้วัดผลย้อนหลังในอนาคต
+`/api/flow` และ `/mcp` ของเวอร์ชันออนไลน์คำนวณบน Supabase Edge Function `trader-flow-api` ([server/edge/api.ts](server/edge/api.ts)) ด้วยโค้ดชุดเดียวกับ `npm start` หลังตลาดปิดแต่ละวัน ระบบจะบันทึกค่าที่อ่านได้และกรอบคาดการณ์ของทุกตัวลงตาราง `tf_signals` จากนั้นฟังก์ชัน SQL `tf_track` จะให้คะแนนเทียบกับรอบถัดไป แล้วส่งผลไปเก็บที่ Cloudflare (`/api/track/{us|th}`)
 
 ```bash
 npm run deploy:web                 # หน้าเว็บ + Worker → Cloudflare

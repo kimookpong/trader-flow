@@ -1,8 +1,9 @@
 import type { FlowAsset } from '../model/flow';
+import { pct, symbolTrack, type TrackRecord } from '../model/track';
 import { price } from './format';
 
 /** The forecast range as a bar: 95% band, 68% band, the price now, and the levels that fall inside. */
-export function ForecastBox({ asset: a }: { asset: FlowAsset }) {
+export function ForecastBox({ asset: a, track }: { asset: FlowAsset; track?: TrackRecord | null }) {
   const f = a.forecast;
   if (!f) return null;
   const lo = f.low95;
@@ -28,7 +29,21 @@ export function ForecastBox({ asset: a }: { asset: FlowAsset }) {
         <dt>โอกาสแตะแนวรับ</dt><dd>{odds(f.touchSupport)}</dd>
         <dt>โอกาสแตะแนวต้าน</dt><dd>{odds(f.touchResistance)}</dd>
       </dl>
-      <p className="fnote">คำนวณจากความผันผวนของแท่ง 5 นาทีล่าสุด {f.sample} แท่ง บอกว่าราคาน่าจะแกว่งได้ไกลแค่ไหน ไม่ได้ทายว่าจะขึ้นหรือลง{a.forecast!.horizon !== '4h' ? ' และไม่รวม gap ข้ามคืน' : ''}</p>
+      {track && f.horizon !== '4h' && <TrackLine track={track} symbol={a.symbol} />}
+      <p className="fnote">คำนวณจากความผันผวนราย 30 นาทีของแท่ง 5 นาทีล่าสุด ({f.sample} ช่วง) บอกว่าราคาน่าจะแกว่งได้ไกลแค่ไหน ไม่ได้ทายว่าจะขึ้นหรือลง{a.forecast!.horizon !== '4h' ? ' และไม่รวม gap ข้ามคืน' : ''}</p>
     </section>
+  );
+}
+
+/** How this name's past ranges held, next to the whole market's. */
+function TrackLine({ track, symbol }: { track: TrackRecord; symbol: string }) {
+  const mine = symbolTrack(track, symbol);
+  const all = track.forecast;
+  if (!all.n) return null;
+  return (
+    <p className="ftrack">
+      ผลย้อนหลัง: {mine ? <>ราคาปิดรอบถัดไปของ {symbol} อยู่ในกรอบ ~68% <b>{mine.in68}/{mine.n}</b> รอบ · </> : null}
+      ทั้งตลาด <b>{pct(all.in68)}</b> (รวม gap) / <b>{pct(all.in68Intraday)}</b> (เปิด→ปิด) จาก {all.n.toLocaleString()} ครั้ง
+    </p>
   );
 }

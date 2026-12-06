@@ -6,8 +6,10 @@
  *
  *   GET /api/market/us | th          the market file the board draws (ETag per round)
  *   GET /api/market/crypto           not hosted: the page loads crypto straight from the exchanges
+ *   GET /api/track/us | th           the track record: past forecasts and readings, scored
  *   GET /api/health                  what is loaded and when
  *   PUT /api/ingest/{market}/{part}  a slice from the Supabase jobs (shared secret)
+ *   PUT /api/ingest/{market}/track   the track record, after each close
  *   /api, /api/flow/…, /mcp          forwarded to the Supabase function "trader-flow-api":
  *                                    the full JSON API and the MCP endpoint for AI assistants
  *
@@ -56,6 +58,10 @@ async function ingest(req: Request, env: Env, parts: string[]): Promise<Response
   if (req.method !== 'PUT') return json({ error: 'PUT only' }, 405);
   if (!env.TRADER_FLOW_SECRET || req.headers.get('x-trader-flow-secret') !== env.TRADER_FLOW_SECRET) return json({ error: 'forbidden' }, 403);
   const [, market, part] = parts;
+  if (BOARD[market] && part === 'track') {
+    await env.BOARDS.put(`${market}/track`, req.body!, { metadata: { at: Date.now() } });
+    return json({ ok: true });
+  }
   if (!BOARD[market] || !/^\d$/.test(part ?? '')) return json({ error: 'bad slice' }, 400);
   const meta = JSON.parse(req.headers.get('x-part-meta') ?? 'null') as PartMeta | null;
   if (!meta || meta.part !== Number(part)) return json({ error: 'bad metadata' }, 400);
@@ -69,6 +75,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, parts: string[
     return new Response('crypto is loaded in the browser, straight from the exchanges', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
   }
   if (parts[0] === 'market' && BOARD[parts[1]] && parts.length === 2) return market(req, env, ctx, parts[1]);
+  if (parts[0] === 'track' && BOARD[parts[1]] && parts.length === 2) return track(req, env, parts[1]);
   if (parts[0] === 'health') {
     const markets: Record<string, unknown> = { crypto: { mode: 'browser', message: 'loaded in the browser from the exchanges' } };
     for (const m of Object.keys(BOARD)) {
@@ -140,6 +147,19 @@ async function market(req: Request, env: Env, ctx: ExecutionContext, id: string)
     return new Response(null, { status: 304, headers });
   }
   return new Response(res.body, { status: 200, headers });
+}
+
+/** The track record as the jobs last sent it (it changes once a day). */
+async function track(req: Request, env: Env, id: string): Promise<Response> {
+  const { value, metadata } = await env.BOARDS.getWithMetadata<{ at: number }>(`${id}/track`, 'stream');
+  if (!value) return json({ error: 'no track record yet: each session is scored once the next one closes' }, 404);
+  const etag = `"track-${id}-${metadata?.at ?? 0}"`;
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', etag, ...CORS };
+  if (req.headers.get('if-none-match') === etag) {
+    await value.cancel();
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(value, { headers });
 }
 
 /** Every slice of a board, in order. Slices missing from the latest split are skipped. */

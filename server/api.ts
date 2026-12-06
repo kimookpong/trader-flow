@@ -17,6 +17,7 @@ export type ApiStore = Pick<Store, 'snapshot' | 'flow'>;
  *   GET /api/flow/us?format=text            a plain-text brief for an AI chat
  *   GET /api/flow/us/NVDA                   one name, with its 5-minute candles
  *   GET /api/market/us                      the raw market file the board draws
+ *   GET /api/track/us                       the track record (hosted board only: it needs the daily log)
  */
 export interface ApiResponse {
   status: number;
@@ -25,7 +26,7 @@ export interface ApiResponse {
   etag?: string;
 }
 
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.1';
 
 const isMarket = (m: string): m is MarketId => m === 'us' || m === 'th' || m === 'crypto';
 
@@ -54,6 +55,7 @@ export function handleApi(path: string, query: URLSearchParams, store: ApiStore,
           '/api/flow/{market}?format=text': 'a plain-text brief to paste into an AI chat',
           '/api/flow/{market}/{SYMBOL}': 'one name in full, with 5-minute candles',
           '/api/market/{market}': 'the raw market file the board is drawn from',
+          '/api/track/{us|th}': 'the track record: past forecast ranges, touch odds and readings scored against the next session (hosted board only)',
           '/mcp': 'MCP endpoint for AI assistants (hosted board only; locally use npm run mcp)',
         },
         parameters: {
@@ -71,6 +73,10 @@ export function handleApi(path: string, query: URLSearchParams, store: ApiStore,
     const crypto = store.snapshot('crypto');
     const th = store.snapshot('th');
     return { status: 200, body: { ok: true, version: VERSION, time: new Date().toISOString(), markets: { us: { ...us.status, names: us.data?.assets.length ?? 0 }, th: { ...th.status, names: th.data?.assets.length ?? 0 }, crypto: { ...crypto.status, names: crypto.data?.assets.length ?? 0 } } } };
+  }
+
+  if (parts[0] === 'track') {
+    return error(404, 'the track record is kept by the hosted board, which logs every close: https://traderflow.thasala.dev/api/track/us');
   }
 
   const market = parts[1];

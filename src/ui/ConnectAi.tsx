@@ -67,6 +67,7 @@ export function ConnectAi({ onClose }: { onClose: () => void }) {
               <li><b>get_symbol</b> อ่านรายละเอียดของตัวเดียวแบบครบ</li>
               <li><b>get_forecast</b> กรอบราคาคาดการณ์และโอกาสแตะแนวรับหรือแนวต้าน</li>
               <li><b>compare_symbols</b> เทียบหลายตัวพร้อมกัน</li>
+              <li><b>get_track_record</b> ผลย้อนหลังของกรอบคาดการณ์และสัญญาณ</li>
               <li><b>get_status</b> ข้อมูลอัปเดตล่าสุดเมื่อไร</li>
             </ul>
             <h3>ลองถาม</h3>

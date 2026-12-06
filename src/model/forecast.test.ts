@@ -16,6 +16,14 @@ function zigzag(n: number, r: number, start = T0, p0 = 100): Candle[] {
   return out;
 }
 
+/** Bars that rise r every bar. */
+function trend(n: number, r: number, start = T0, p0 = 100): Candle[] {
+  return Array.from({ length: n }, (_, i) => {
+    const c = p0 * Math.exp(i * r);
+    return { t: start + i * BAR, o: c, h: c, l: c, c, v: 100 };
+  });
+}
+
 describe('forecast', () => {
   it('normal CDF matches known values', () => {
     expect(normCdf(0)).toBeCloseTo(0.5, 6);
@@ -23,12 +31,22 @@ describe('forecast', () => {
     expect(normCdf(-1.96)).toBeCloseTo(0.025, 3);
   });
 
-  it('measures 5-minute volatility and skips gaps across closes', () => {
-    const day1 = zigzag(40, 0.001);
-    const day2 = zigzag(40, 0.001, T0 + 86_400_000, day1[39].c * 1.2); // a 20% overnight gap
+  it('measures volatility on 30-minute returns and skips gaps across closes', () => {
+    const day1 = trend(40, 0.001);
+    const day2 = trend(40, 0.001, T0 + 86_400_000, day1[39].c * 1.2); // a 20% overnight gap
     const v = barVolatility([...day1, ...day2])!;
-    expect(v.sample).toBe(78);
-    expect(v.sigma).toBeCloseTo(0.001, 9);
+    expect(v.sample).toBe(68); // 34 per session
+    expect(v.sigma).toBeCloseTo(0.006 / Math.sqrt(6), 9);
+  });
+
+  it('bid-ask bounce does not count as volatility', () => {
+    expect(barVolatility(zigzag(100, 0.001))).toBeNull();
+  });
+
+  it('a midday break stays inside the session', () => {
+    const morning = trend(31, 0.001);
+    const afternoon = trend(32, 0.001, T0 + 31 * BAR + 80 * 60_000, morning[30].c);
+    expect(barVolatility([...morning, ...afternoon])!.sample).toBe(57);
   });
 
   it('needs enough bars', () => {
@@ -39,11 +57,15 @@ describe('forecast', () => {
     const session = { open: T0, close: T0 + 78 * BAR };
     expect(horizonOf({ market: 'us', asOf: T0 + 38 * BAR, session, marketOpen: true })).toMatchObject({ horizon: 'close', bars: 40, until: session.close });
     expect(horizonOf({ market: 'us', asOf: session.close + BAR, session, marketOpen: false })).toMatchObject({ horizon: 'session', bars: 78 });
+    const th = { open: T0, close: T0 + 78 * BAR }; // 10:00–16:30, break 12:35–13:55
+    expect(horizonOf({ market: 'th', asOf: th.close + BAR, session: th, marketOpen: false })).toMatchObject({ bars: 62 });
+    expect(horizonOf({ market: 'th', asOf: th.open + 60 * BAR, session: th, marketOpen: true })).toMatchObject({ bars: 18 });
+    expect(horizonOf({ market: 'th', asOf: th.open + 6 * BAR, session: th, marketOpen: true })).toMatchObject({ bars: 56 });
     expect(horizonOf({ market: 'crypto', asOf: T0, marketOpen: undefined, session: undefined })).toMatchObject({ horizon: '4h', bars: 48 });
   });
 
   it('scales the range with the square root of time and prices the level odds', () => {
-    const candles = zigzag(100, 0.001);
+    const candles = trend(100, 0.001 / Math.sqrt(6));
     const spot = candles.at(-1)!.c;
     const session = { open: T0, close: T0 + 78 * BAR };
     const f = forecastOf(candles, spot, { market: 'us', asOf: session.close + BAR, session, marketOpen: false }, {

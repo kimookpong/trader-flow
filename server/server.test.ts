@@ -153,6 +153,12 @@ describe('API', () => {
     expect(h.markets.us.names).toBeGreaterThan(500);
   });
 
+  it('points to the hosted board for the track record', () => {
+    const r = get('/api/track/us');
+    expect(r.status).toBe(404);
+    expect((r.body as { error: string }).error).toMatch(/traderflow\.thasala\.dev\/api\/track/);
+  });
+
   it('serves the board, filtered setups and the text brief', () => {
     const board = get('/api/flow/us').body as { counts: { total: number }; sectors: unknown[]; bullish: unknown[]; strongest: { bullish: unknown[] } };
     expect(board.counts.total).toBeGreaterThan(500);

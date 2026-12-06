@@ -1,6 +1,6 @@
 {
   "name": "trader-flow",
-  "version": "2.1.0",
+  "version": "2.2.1",
   "description": "Free, open-source order-flow board for the S&P 500 and crypto perpetuals: every name on one live screen, bulls above zero, bears below, with build-up, conviction checks, levels, a JSON API and an AI (MCP) connection.",
   "keywords": [
     "order-flow",

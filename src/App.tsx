@@ -3,6 +3,7 @@ import { toPng } from 'html-to-image';
 import { BRAND, SKILL_ZIP_URL } from './config';
 import type { MarketId } from './data/types';
 import { useMarket, type MarketState } from './hooks/useMarket';
+import { useTrack } from './hooks/useTrack';
 import { buildFlow, WINDOWS, type Flow, type WindowId } from './model/flow';
 import { halalOf, HALAL_CAVEAT } from './data/halal';
 import { boardText } from './model/report';
@@ -10,6 +11,7 @@ import { selectUniverse, UNIVERSES, universeDef, type UniverseId } from './model
 import { Board } from './ui/Board';
 import { Detail } from './ui/Detail';
 import { ConnectAi } from './ui/ConnectAi';
+import { TrackRecord } from './ui/TrackRecord';
 import { MobileBoard } from './ui/MobileBoard';
 import { Search } from './ui/Search';
 import { Menu } from './ui/Menu';
@@ -73,6 +75,8 @@ export function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [trackOpen, setTrackOpen] = useState(false);
+  const track = useTrack(market);
   const wide = useWide();
   const now = useNow();
   const state = useMarket(market);
@@ -211,6 +215,9 @@ export function App() {
                 ...(wide ? [
                   { label: 'คัดลอกให้ AI', hint: 'สรุปบอร์ดเป็นข้อความ นำไปวางในแชต AI', icon: '⧉', onClick: copyForAi, disabled: !flow },
                 ] : []),
+                ...(market !== 'crypto' ? [
+                  { label: 'ผลย้อนหลัง', hint: 'กรอบคาดการณ์และสัญญาณแม่นแค่ไหน', icon: '◎', onClick: () => setTrackOpen(true) },
+                ] : []),
                 { label: 'เชื่อมต่อ AI', hint: 'MCP และ Agent Skill สำหรับ Claude, Cursor', icon: '✦', onClick: () => setConnectOpen(true) },
                 { label: 'ดาวน์โหลด Agent Skill', hint: 'trader-flow.zip สำหรับ Claude', icon: '⬇', onClick: () => { location.href = SKILL_ZIP_URL; } },
                 ...(wide ? [
@@ -255,7 +262,8 @@ export function App() {
         </footer>
 
         {connectOpen && <ConnectAi onClose={() => setConnectOpen(false)} />}
-        {flow && pinnedAsset && <Detail flow={flow} asset={pinnedAsset} onClose={() => setPinned(null)} timeZone={timeZone} />}
+        {trackOpen && market !== 'crypto' && <TrackRecord track={track} marketLabel={marketLong} onClose={() => setTrackOpen(false)} />}
+        {flow && pinnedAsset && <Detail flow={flow} asset={pinnedAsset} onClose={() => setPinned(null)} timeZone={timeZone} track={track} />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
     </PaletteContext.Provider>

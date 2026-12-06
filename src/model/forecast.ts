@@ -12,9 +12,15 @@ import type { Level } from './flow';
  *  - the odds that price touches the board's support and resistance before
  *    the horizon ends (a driftless random walk: P = 2·(1 − Φ(distance / σ))).
  *
+ * Volatility is measured on overlapping 30-minute returns (6 bars), not on
+ * single bars: 5-minute closes bounce between bid and ask (on the SET, most
+ * names move a tick at a time and over half of the bars don't move at all),
+ * and that noise cancels out over 30 minutes but inflates the 5-minute
+ * figure, about threefold on the SET and by a fifth in the US.
+ *
  * No direction is predicted: the model has no drift. Stocks: overnight gaps
  * are left out of both the volatility and the range (a session forecast is
- * for the hours the market trades).
+ * for the hours the market trades), and so is the SET's midday break.
  */
 export interface Forecast {
   horizon: 'close' | 'session' | '4h';
@@ -40,23 +46,40 @@ export interface Forecast {
 }
 
 const BAR = 5 * 60_000;
-const MIN_SAMPLE = 24; // two hours of bars
-const MAX_SAMPLE = 288; // a day of crypto, about four US sessions
+const SPAN = 6; // bars per return: 30 minutes
+const BREAK = 2 * 3_600_000; // a longer gap between bars ends a session
+const MIN_SAMPLE = 24;
+const MAX_SAMPLE = 288; // a day of crypto, about two US sessions
 const CRYPTO_BARS = 48; // 4 hours
+/** The SET's midday break, from the session open: no trading between the 12:30 and 13:55 bars. */
+const TH_BREAK = { from: 155 * 60_000, to: 235 * 60_000 };
 
-/** Standard deviation of 5-minute log returns, from consecutive bars only (no gaps across closes). */
+/**
+ * Volatility per 5-minute bar, from overlapping 30-minute log returns inside a
+ * session (none across closes): RMS of the returns over √6.
+ */
 export function barVolatility(candles: Candle[]): { sigma: number; sample: number } | null {
+  // Where each bar's session starts.
+  const start: number[] = [];
+  for (let i = 0; i < candles.length; i++) start.push(i && candles[i].t - candles[i - 1].t <= BREAK ? start[i - 1] : i);
   const returns: number[] = [];
-  for (let i = candles.length - 1; i > 0 && returns.length < MAX_SAMPLE; i--) {
-    const a = candles[i - 1];
+  for (let i = candles.length - 1; i >= SPAN && returns.length < MAX_SAMPLE; i--) {
+    const a = candles[i - SPAN];
     const b = candles[i];
-    if (b.t - a.t !== BAR || !(a.c > 0) || !(b.c > 0)) continue;
+    if (i - SPAN < start[i] || !(a.c > 0) || !(b.c > 0)) continue;
     returns.push(Math.log(b.c / a.c));
   }
   if (returns.length < MIN_SAMPLE) return null;
   // Root mean square around zero: no drift, and robust to the short samples here.
-  const sigma = Math.sqrt(returns.reduce((s, r) => s + r * r, 0) / returns.length);
+  const sigma = Math.sqrt(returns.reduce((s, r) => s + r * r, 0) / returns.length / SPAN);
   return sigma > 0 ? { sigma, sample: returns.length } : null;
+}
+
+/** 5-minute bars of trading between `from` and the close (the SET's midday break left out). */
+function tradingBars(market: MarketData['market'], s: { open: number; close: number }, from: number): number {
+  let ms = s.close - from;
+  if (market === 'th') ms -= Math.max(0, Math.min(s.close, s.open + TH_BREAK.to) - Math.max(from, s.open + TH_BREAK.from));
+  return Math.max(1, Math.round(ms / BAR));
 }
 
 /** The horizon for a market file at its asOf time. */
@@ -64,12 +87,10 @@ export function horizonOf(data: Pick<MarketData, 'market' | 'asOf' | 'session' |
   if (data.market === 'crypto') return { horizon: '4h', label: '4 ชั่วโมงข้างหน้า', until: data.asOf + CRYPTO_BARS * BAR, bars: CRYPTO_BARS };
   const s = data.session;
   if (!s || !(s.close > s.open)) return null;
-  const sessionBars = Math.round((s.close - s.open) / BAR);
   if (data.marketOpen && data.asOf < s.close) {
-    const bars = Math.max(1, Math.round((s.close - data.asOf) / BAR));
-    return { horizon: 'close', label: 'ถึงปิดตลาดวันนี้', until: s.close, bars };
+    return { horizon: 'close', label: 'ถึงปิดตลาดวันนี้', until: s.close, bars: tradingBars(data.market, s, Math.max(data.asOf, s.open)) };
   }
-  return { horizon: 'session', label: 'ทั้งรอบซื้อขายถัดไป', until: null, bars: sessionBars };
+  return { horizon: 'session', label: 'ทั้งรอบซื้อขายถัดไป', until: null, bars: tradingBars(data.market, s, s.open) };
 }
 
 /** Standard normal CDF (Abramowitz–Stegun 7.1.26, error < 1.5e-7). */

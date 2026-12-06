@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { trackText, type TrackRecord } from '../../src/model/track';
 
 /**
  * Trader Flow's MCP tools, shared by the local server (server/mcp.mjs, over
@@ -119,6 +120,16 @@ export function registerTools(server: McpServer, call: Call) {
       return `${a.symbol}: ${a.changePct > 0 ? '+' : ''}${a.changePct}% · ${a.side} · ${a.buildUp.label} · ${a.conviction.held}/${a.conviction.counted} checks · S ${a.support?.price ?? 'n/a'} / R ${a.resistance?.price ?? 'n/a'}${a.forecast ? ` · range ±${a.forecast.movePct}% (${a.forecast.range68[0]}–${a.forecast.range68[1]})` : ''}`;
     }));
     return text(`${rows.join('\n')}\n\n${DISCLAIMER}`);
+  });
+
+  server.registerTool('get_track_record', {
+    title: 'How have the forecasts and readings done?',
+    description: 'The track record of the hosted board, scored after every close: how often the next session landed inside the ~68% / ~95% forecast range (should be about 68% and 95%), whether the support / resistance touch odds matched what happened, and how often bullish and bearish readings (by build-up and by conviction checks) kept going the next session, alone and against the benchmark. Stocks only (US, Thai). Use it to say how much weight a reading or range deserves.',
+    inputSchema: { market: z.enum(['us', 'th']).describe('"us" for US stocks, "th" for Thai stocks') },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ market: m }) => {
+    const r = await call(`/api/track/${m}`);
+    return r.error ? fail(r.error) : text(trackText(r.body as TrackRecord));
   });
 
   server.registerTool('get_status', {

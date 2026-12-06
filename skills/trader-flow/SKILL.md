@@ -15,7 +15,7 @@ anything a user might trade on.
 ## How to read the data
 
 Prefer the MCP tools if they are available (`get_market_board`, `find_setups`,
-`get_symbol`, `get_forecast`, `compare_symbols`, `get_status`). Otherwise use the
+`get_symbol`, `get_forecast`, `compare_symbols`, `get_track_record`, `get_status`). Otherwise use the
 API with any HTTP tool; all endpoints are GET, public, no key:
 
 | Need | MCP tool | API |
@@ -25,6 +25,7 @@ API with any HTTP tool; all endpoints are GET, public, no key:
 | One name in full | `get_symbol` | `/api/flow/{market}/{SYMBOL}?format=text` (JSON without `format`) |
 | Forecast range | `get_forecast` | `forecast` field of `/api/flow/{market}/{SYMBOL}` |
 | Several names side by side | `compare_symbols` | one `/api/flow/{market}/{SYMBOL}` per name |
+| How past ranges and readings did (stocks) | `get_track_record` | `/api/track/{us\|th}` |
 | Freshness, market open? | `get_status` | `/api/health` |
 
 Base URL: `https://traderflow.thasala.dev`. Markets: `us`, `th`, `crypto`.
@@ -69,6 +70,14 @@ where positions were added in the direction of the move.
 horizon (`close` = today's close, `session` = next full session, `4h` for crypto).
 Stocks exclude overnight gaps. Use it to size expectations ("a ±3% day is
 normal for this name"), never to say price will go up or down.
+
+**Track record** (`get_track_record`, US and Thai stocks): each logged session
+scored against the next one. Forecast coverage should be near 68% / 95% (judge
+the open-to-close figure; the close-to-close one includes overnight gaps). Touch
+odds are calibrated when "actual" tracks "predicted". Readings show how often a
+bullish or bearish call kept going the next session, overall, by build-up and by
+checks held, alone and against SPY / SET50. Quote the sample size; under ~30 is
+too few to judge. Past results do not promise future ones.
 
 **HALAL** (stocks): `halal` passes a business-activity screen; `doubtful` needs a
 closer look; debt and interest-income ratios are not checked. It is a first

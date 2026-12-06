@@ -41,6 +41,6 @@ async function call(path, format = 'json') {
   return { body };
 }
 
-const server = new McpServer({ name: 'trader-flow', version: '2.1.0' });
+const server = new McpServer({ name: 'trader-flow', version: '2.2.1' });
 registerTools(server, call);
 await server.connect(new StdioServerTransport());

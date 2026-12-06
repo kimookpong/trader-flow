@@ -5,15 +5,17 @@ import { compact, compactUsd, price, signedPct, signedPrice } from './format';
 import { HALAL_CAVEAT } from '../data/halal';
 import { HalalBadge } from './HalalBadge';
 import { ForecastBox } from './ForecastBox';
+import type { TrackRecord } from '../model/track';
 
 interface Props {
   flow: Flow;
   asset: FlowAsset;
   onClose: () => void;
   timeZone?: string;
+  track?: TrackRecord | null;
 }
 
-export function Detail({ flow, asset: a, onClose, timeZone }: Props) {
+export function Detail({ flow, asset: a, onClose, timeZone, track }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -58,7 +60,7 @@ export function Detail({ flow, asset: a, onClose, timeZone }: Props) {
           </div>
         </div>
 
-        <ForecastBox asset={a} />
+        <ForecastBox asset={a} track={track} />
 
         <div className={`halalbox ${a.halal.status}`}>
           <HalalBadge info={a.halal} />

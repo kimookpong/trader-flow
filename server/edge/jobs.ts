@@ -1,6 +1,8 @@
 import type { MarketData } from '../../src/data/types';
 import { TH_BENCHMARK } from '../../src/data/set50';
 import { buildFlow } from '../../src/model/flow';
+import { forecastOf } from '../../src/model/forecast';
+import type { TrackRecord } from '../../src/model/track';
 import { assembleUs, type SymbolState } from '../us/assemble';
 import { collectOptions, dollarVolume, fetchShard, isDue, memberList, type BoardState, type OptionsRow, type StockMarketId } from './collect';
 
@@ -12,8 +14,11 @@ import { collectOptions, dollarVolume, fetchShard, isDue, memberList, type Board
  *
  *   tick                     start a round when a board is due; start option-wall batches
  *   options {symbols}        a few option chains from Cboe → tf_options
- *   log {market, date}       once a session has closed: every name's reading and forecast → tf_signals
- *                            (the record a track record of the signals is built from)
+ *   log {market, date}       once a session has closed: every name's reading and forecast → tf_signals,
+ *                            then the track record (each session scored against the next) → the site
+ *   track {market}           just the track record again
+ *   backfill {market}        forecast-only rows for the session before the one the board shows,
+ *                            rebuilt from its bars (so a track record has something to show at once)
  *   fetch {market, shard}    one slice of the names: bars from Yahoo → that slice of the
  *                            board, sent to the site (Cloudflare), which stitches the slices
  *
@@ -40,7 +45,9 @@ export type Job =
   | { job: 'tick' }
   | { job: 'fetch'; market: StockMarketId; shard: number; of: number; round: number }
   | { job: 'options'; symbols: string[] }
-  | { job: 'log'; market: StockMarketId; date: string };
+  | { job: 'log'; market: StockMarketId; date: string }
+  | { job: 'track'; market: StockMarketId }
+  | { job: 'backfill'; market: StockMarketId };
 
 /** Metadata stored with each slice (Cloudflare KV metadata: keep it under 1 KB). */
 export interface PartMeta {
@@ -65,6 +72,7 @@ const OPTIONS_TOP = 100;
 const OPTIONS_PER_JOB = 3; // a chain can be several MB: keep each invocation's CPU small
 const OPTIONS_JOBS_PER_TICK = 8;
 const OPTIONS_TTL = 20 * 3_600_000; // open interest is published once a day
+const TRACK_SESSIONS = 60; // about three months of sessions in the track record
 
 export async function runJob(job: Job, env: JobEnv): Promise<unknown> {
   const db = rest(env);
@@ -73,6 +81,8 @@ export async function runJob(job: Job, env: JobEnv): Promise<unknown> {
     case 'fetch': return fetchJob(job, env, db);
     case 'options': return optionsJob(job.symbols, db);
     case 'log': return logJob(job.market, job.date, env, db);
+    case 'track': return publishTrack(job.market, env, db);
+    case 'backfill': return backfillJob(job.market, env, db);
   }
 }
 
@@ -165,12 +175,28 @@ async function fetchJob(job: Extract<Job, { job: 'fetch' }>, env: JobEnv, db: Re
   return { market, shard, assets: assets.length, loaded, total: mine.size, marketOpen: !!data?.marketOpen };
 }
 
+/** The market file the site serves (built from the slices the fetch jobs sent). */
+async function siteBoard(market: StockMarketId, env: JobEnv): Promise<MarketData | null> {
+  const res = await fetch(`${siteOf(env)}/api/market/${market}`);
+  if (!res.ok) throw new Error(`board ${market}: ${res.status}`);
+  return (await res.json() as { data: MarketData | null }).data;
+}
+
+const siteOf = (env: JobEnv) => env.ingestUrl.replace(/\/api\/ingest$/, '');
+
+/** Open, high and low of a run of bars. */
+function ohlOf(candles: Array<{ o: number; h: number; l: number }>) {
+  if (!candles.length) return { session_open: null, session_high: null, session_low: null };
+  return {
+    session_open: candles[0].o,
+    session_high: Math.max(...candles.map(c => c.h)),
+    session_low: Math.min(...candles.map(c => c.l)),
+  };
+}
+
 /** Records every name's reading and forecast for a closed session (from the board the site serves). */
 async function logJob(market: StockMarketId, date: string, env: JobEnv, db: Rest) {
-  const site = env.ingestUrl.replace(/\/api\/ingest$/, '');
-  const res = await fetch(`${site}/api/market/${market}`);
-  if (!res.ok) throw new Error(`board ${market}: ${res.status}`);
-  const { data } = await res.json() as { data: MarketData | null };
+  const data = await siteBoard(market, env);
   if (!data || data.sessionDate !== date || data.marketOpen) return { market, date, skipped: 'the site does not show that closed session yet' };
   const flow = buildFlow(data, 'day');
   const rows = flow.assets.map(a => ({
@@ -180,10 +206,59 @@ async function logJob(market: StockMarketId, date: string, env: JobEnv, db: Rest
     support: a.support?.price ?? null, resistance: a.resistance?.price ?? null,
     forecast_move_pct: a.forecast?.movePct ?? null, forecast_low: a.forecast?.low ?? null, forecast_high: a.forecast?.high ?? null,
     touch_support: a.forecast?.touchSupport ?? null, touch_resistance: a.forecast?.touchResistance ?? null,
+    ...ohlOf(data.session ? a.candles.filter(c => c.t >= data.session!.open && c.t < data.session!.close) : a.candles),
+    source: 'live',
   }));
   for (let i = 0; i < rows.length; i += 250) await db.upsert('tf_signals', rows.slice(i, i + 250), 'market,session_date,symbol');
   await db.upsert('tf_market', [{ market, logged: date }], 'market');
-  return { market, date, logged: rows.length };
+  const track = await publishTrack(market, env, db);
+  return { market, date, logged: rows.length, track };
+}
+
+/** Scores the logged sessions (SQL function tf_track) and sends the result to the site. */
+async function publishTrack(market: StockMarketId, env: JobEnv, db: Rest) {
+  const track = await db.rpc<TrackRecord>('tf_track', { p_market: market, p_benchmark: BENCHMARK[market], p_sessions: TRACK_SESSIONS });
+  const res = await fetch(`${env.ingestUrl}/${market}/track`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-trader-flow-secret': env.secret },
+    body: JSON.stringify(track),
+  });
+  if (!res.ok) throw new Error(`ingest ${market}/track: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return { sessions: track.sessions, scored: track.forecast?.n ?? 0 };
+}
+
+/**
+ * Rebuilds the forecast of the session before the one the board shows, from
+ * that session's own bars (no readings or levels: those need the whole board
+ * as it stood then). Rows already logged live are left alone.
+ */
+async function backfillJob(market: StockMarketId, env: JobEnv, db: Rest) {
+  const data = await siteBoard(market, env);
+  if (!data?.session) return { market, skipped: 'no board yet' };
+  const zone = market === 'us' ? 'America/New_York' : 'Asia/Bangkok';
+  const dayOf = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(t);
+  const rows = [];
+  let date: string | null = null;
+  for (const s of data.assets) {
+    const before = s.candles.filter(c => c.t < data.session!.open);
+    if (!before.length) continue;
+    const day = dayOf(before[before.length - 1].t);
+    const prev = before.filter(c => dayOf(c.t) === day);
+    if (prev.length < 2) continue;
+    date ??= day;
+    if (day !== date) continue;
+    const last = prev[prev.length - 1];
+    const session = { open: prev[0].t, close: last.t + 5 * 60_000 };
+    const f = forecastOf(prev, last.c, { market, asOf: session.close, session, marketOpen: false }, { support: null, resistance: null });
+    rows.push({
+      market, session_date: day, symbol: s.symbol, side: null, close: last.c,
+      forecast_move_pct: f?.movePct ?? null, forecast_low: f?.low ?? null, forecast_high: f?.high ?? null,
+      ...ohlOf(prev), source: 'backtest',
+    });
+  }
+  if (!date) return { market, skipped: 'no earlier session in the bars' };
+  for (let i = 0; i < rows.length; i += 250) await db.upsert('tf_signals', rows.slice(i, i + 250), 'market,session_date,symbol', true);
+  return { market, date, rows: rows.length };
 }
 
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
@@ -206,7 +281,9 @@ async function invoke(env: JobEnv, job: Job) {
 
 interface Rest {
   get<T>(path: string): Promise<T>;
-  upsert(table: string, rows: unknown[], onConflict: string): Promise<void>;
+  /** keepExisting: leave rows that are already there untouched. */
+  upsert(table: string, rows: unknown[], onConflict: string, keepExisting?: boolean): Promise<void>;
+  rpc<T>(fn: string, args: Record<string, unknown>): Promise<T>;
 }
 
 function rest(env: JobEnv): Rest {
@@ -221,13 +298,18 @@ function rest(env: JobEnv): Rest {
       await check(res, `GET ${path.split('?')[0]}`);
       return res.json();
     },
-    async upsert(table, rows, onConflict) {
+    async upsert(table, rows, onConflict, keepExisting = false) {
       const res = await fetch(`${base}${table}?on_conflict=${onConflict}`, {
         method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+        headers: { ...headers, 'content-type': 'application/json', prefer: `resolution=${keepExisting ? 'ignore' : 'merge'}-duplicates,return=minimal` },
         body: JSON.stringify(rows),
       });
       await check(res, `upsert ${table}`);
+    },
+    async rpc(fn, args) {
+      const res = await fetch(`${base}rpc/${fn}`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      await check(res, `rpc ${fn}`);
+      return res.json();
     },
   };
 }

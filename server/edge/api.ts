@@ -129,10 +129,12 @@ export async function handle(req: Request, path: string, env: ApiEnv): Promise<R
 async function mcp(req: Request, env: ApiEnv): Promise<Response> {
   const call: Call = async (path, format = 'json') => {
     const [p, q] = path.split('?');
-    if (p === '/api/health') {
+    // Served by the site itself (Cloudflare), not computed here.
+    if (p === '/api/health' || p.startsWith('/api/track/')) {
       try {
-        const res = await fetch(`${env.boardUrl}/api/health`);
-        return { body: await res.json() };
+        const res = await fetch(`${env.boardUrl}${p}`);
+        const body = await res.json() as { error?: string };
+        return res.ok ? { body } : { error: body?.error ?? `HTTP ${res.status}` };
       } catch (e) {
         return { error: `the hosted board did not answer (${e instanceof Error ? e.message : e})` };
       }
