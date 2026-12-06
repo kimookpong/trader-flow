@@ -290,6 +290,12 @@ npm run deploy:web                 # หน้าเว็บ + Worker → Cloud
 ./scripts/deploy-supabase.sh       # ตาราง, ตารางเวลา, Edge Functions → Supabase (ต้อง npx supabase login ก่อน)
 ```
 
+`/mcp` มี rate limit ใน Cloudflare WAF (30 ครั้ง / 10 วินาที / IP ถ้าเกินจะถูกบล็อก 10 วินาที) ตั้งค่าไว้ใน [cloudflare/ratelimit-mcp.json](cloudflare/ratelimit-mcp.json) ใช้คำสั่งนี้ตั้งใหม่ได้:
+
+```bash
+cf rulesets entrypoint update http_ratelimit --zone thasala.dev --rules @cloudflare/ratelimit-mcp.json
+```
+
 ## ข้อมูลมาจากไหน
 
 | | แหล่ง | สดแค่ไหน |
